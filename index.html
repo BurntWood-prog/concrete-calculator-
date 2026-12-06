@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concrete Volume &amp; Waste Factor Calculator</title>
+<meta name="description" content="Calculate concrete volume in cubic yards, cubic feet and cubic metres with a waste factor. Handles slabs, footings, columns, steps and sonotubes, and converts to bags of concrete.">
+<style>
+  :root{
+    --ink:#16181d; --muted:#5b6472; --line:#dfe4ec; --bg:#f4f6f9;
+    --brand:#8a4b1f; --brand2:#b5651d; --ok:#1a6b3c; --warn:#8a5a00;
+    --card:#fff; --accent:#fdf7f1;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:22px 18px 70px}
+  header{border-bottom:3px solid var(--brand);padding-bottom:14px;margin-bottom:20px}
+  h1{font-size:24px;margin:0 0 6px;color:var(--brand);line-height:1.25}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+        padding:18px 20px;margin-bottom:16px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+     margin:0 0 14px;font-weight:700}
+  label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+  input,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);
+        border-radius:8px;background:#fff;color:inherit}
+  input:focus,select:focus{outline:2px solid var(--brand2);outline-offset:1px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .field{margin-bottom:14px}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  button{cursor:pointer;font:inherit;font-weight:600;border-radius:9px;padding:12px 18px;
+         border:1px solid var(--brand);background:var(--brand);color:#fff;width:100%}
+  button:hover{background:var(--brand2);border-color:var(--brand2)}
+  button.ghost{background:#fff;color:var(--brand);width:auto;padding:8px 14px;font-size:14px}
+  .result{background:var(--accent);border:1px solid #e8d9c7;border-radius:10px;
+          padding:16px 18px}
+  .big{font-size:34px;font-weight:700;color:var(--brand);line-height:1.1}
+  .big span{font-size:17px;font-weight:600;color:var(--muted);margin-left:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #eee3d6}
+  th{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .note{font-size:13px;color:var(--muted);margin:12px 0 0}
+  .flag{background:#fff7e6;border:1px solid #e8cf87;border-radius:8px;padding:10px 12px;
+        font-size:13.5px;margin-top:12px}
+  .flag b{color:var(--warn)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--brand)}
+  details p,details li{font-size:14px;color:#2b3038}
+  footer{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);
+         font-size:12.5px;color:var(--muted)}
+  @media(max-width:560px){.grid,.grid3{grid-template-columns:1fr}.big{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Concrete Volume &amp; Waste Factor Calculator</h1>
+  <p class="sub">Cubic yards, feet and metres for slabs, footings, columns, steps and tube forms —
+  with a waste allowance, bag count and estimated material cost.</p>
+</header>
+
+<div class="card">
+  <h2>1 · What are you pouring?</h2>
+  <div class="field">
+    <label for="shape">Shape</label>
+    <select id="shape">
+      <option value="slab">Slab / pad / wall (length × width × thickness)</option>
+      <option value="footing">Continuous footing (length × width × depth)</option>
+      <option value="column">Round column or pier (diameter × height)</option>
+      <option value="tube">Sonotube / tube form count (diameter × height × count)</option>
+      <option value="steps">Steps (width × rise × run × number of steps)</option>
+    </select>
+  </div>
+
+  <div id="f-slab" class="shape-fields">
+    <div class="grid3">
+      <div class="field">
+        <label for="slab-l">Length (ft)</label>
+        <input id="slab-l" type="number" min="0" step="0.01" value="20">
+      </div>
+      <div class="field">
+        <label for="slab-w">Width (ft)</label>
+        <input id="slab-w" type="number" min="0" step="0.01" value="10">
+      </div>
+      <div class="field">
+        <label for="slab-t">Thickness (in)</label>
+        <input id="slab-t" type="number" min="0" step="0.25" value="4">
+      </div>
+    </div>
+    <p class="hint">Common slab thicknesses: 4 in (patio, shed), 5 in (driveway light), 6 in (driveway, garage).</p>
+  </div>
+
+  <div id="f-footing" class="shape-fields" hidden>
+    <div class="grid3">
+      <div class="field">
+        <label for="foot-l">Total length (ft)</label>
+        <input id="foot-l" type="number" min="0" step="0.01" value="60">
+      </div>
+      <div class="field">
+        <label for="foot-w">Width (in)</label>
+        <input id="foot-w" type="number" min="0" step="0.5" value="16">
+      </div>
+      <div class="field">
+        <label for="foot-d">Depth (in)</label>
+        <input id="foot-d" type="number" min="0" step="0.5" value="8">
+      </div>
+    </div>
+    <p class="hint">A typical residential footing is 16 in wide × 8 in deep. Add a frost-depth allowance in cold climates.</p>
+  </div>
+
+  <div id="f-column" class="shape-fields" hidden>
+    <div class="grid">
+      <div class="field">
+        <label for="col-d">Diameter (in)</label>
+        <input id="col-d" type="number" min="0" step="0.25" value="12">
+      </div>
+      <div class="field">
+        <label for="col-h">Height (ft)</label>
+        <input id="col-h" type="number" min="0" step="0.01" value="8">
+      </div>
+    </div>
+  </div>
+
+  <div id="f-tube" class="shape-fields" hidden>
+    <div class="grid3">
+      <div class="field">
+        <label for="tube-d">Diameter (in)</label>
+        <input id="tube-d" type="number" min="0" step="0.25" value="10">
+      </div>
+      <div class="field">
+        <label for="tube-h">Depth (ft)</label>
+        <input id="tube-h" type="number" min="0" step="0.01" value="3">
+      </div>
+      <div class="field">
+        <label for="tube-n">How many?</label>
+        <input id="tube-n" type="number" min="1" step="1" value="6">
+      </div>
+    </div>
+  </div>
+
+  <div id="f-steps" class="shape-fields" hidden>
+    <div class="grid">
+      <div class="field">
+        <label for="st-w">Width (ft)</label>
+        <input id="st-w" type="number" min="0" step="0.01" value="4">
+      </div>
+      <div class="field">
+        <label for="st-n">Number of steps</label>
+        <input id="st-n" type="number" min="1" step="1" value="3">
+      </div>
+      <div class="field">
+        <label for="st-rise">Rise per step (in)</label>
+        <input id="st-rise" type="number" min="0" step="0.25" value="7">
+      </div>
+      <div class="field">
+        <label for="st-run">Run per step (in)</label>
+        <input id="st-run" type="number" min="0" step="0.25" value="11">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2 · Waste and cost</h2>
+  <div class="grid">
+    <div class="field">
+      <label for="waste">Waste factor</label>
+      <select id="waste">
+        <option value="0">0% — exact measurement, no allowance</option>
+        <option value="5">5% — formed and measured carefully</option>
+        <option value="10" selected>10% — standard allowance</option>
+        <option value="15">15% — uneven subgrade, pump, or hand-mixed</option>
+        <option value="20">20% — difficult access, over-excavated trench</option>
+      </select>
+      <p class="hint">Ordering short means a cold joint or a second delivery. Ordering long means money in a wheelbarrow.</p>
+    </div>
+    <div class="field">
+      <label for="price">Price per cubic yard (optional)</label>
+      <input id="price" type="number" min="0" step="1" placeholder="e.g. 165">
+      <p class="hint">Ready-mix only. Leave blank to skip the cost estimate.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3 · Your concrete</h2>
+  <div class="result">
+    <div class="big" id="out-yd">0.00<span>cubic yards</span></div>
+    <div id="out-waste-yd" class="hint"></div>
+    <table>
+      <tr><th>Measure</th><th style="text-align:right">Exact</th><th style="text-align:right">With waste</th></tr>
+      <tr><td>Cubic yards (yd³)</td><td class="num" id="t-yd"></td><td class="num" id="t-wyd"></td></tr>
+      <tr><td>Cubic feet (ft³)</td><td class="num" id="t-ft"></td><td class="num" id="t-wft"></td></tr>
+      <tr><td>Cubic metres (m³)</td><td class="num" id="t-m"></td><td class="num" id="t-wm"></td></tr>
+      <tr><td>80 lb bags</td><td class="num" id="t-b80"></td><td class="num" id="t-wb80"></td></tr>
+      <tr><td>60 lb bags</td><td class="num" id="t-b60"></td><td class="num" id="t-wb60"></td></tr>
+      <tr id="row-cost" hidden><td>Estimated material cost</td><td class="num"></td><td class="num" id="t-cost"></td></tr>
+    </table>
+    <div id="flags"></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="ghost" id="copy">Copy result</button>
+    <button class="ghost" id="reset">Reset</button>
+    <span class="hint" id="copy-msg"></span>
+  </div>
+</div>
+
+<details>
+  <summary>How this is calculated (and the assumptions used)</summary>
+  <p>Volume is computed from your measurements, then a waste factor is applied on top. One cubic yard is
+  27 cubic feet, and one cubic metre is 1.30795 cubic yards.</p>
+  <p><b>Slab and footing:</b> length × width × thickness, with inches converted to feet by dividing by 12.</p>
+  <p><b>Round column and tube form:</b> π × (diameter ÷ 2)² × height. Diameter is converted from inches to feet first.</p>
+  <p><b>Steps:</b> each step is treated as a box of width × run × rise, with every step poured at its own full
+  height — the correct method for a solid staircase, where step 3 sits on top of steps 1 and 2.</p>
+  <p><b>Bag counts:</b> an 80 lb bag yields about 0.60 ft³ and a 60 lb bag about 0.45 ft³, which are the
+  standard yields. Bags are rounded up, because you cannot buy a partial bag.</p>
+  <p><b>Waste:</b> applied to the measured volume, not to the bag count, so both columns stay comparable.</p>
+  <p><b>What this does not account for:</b> over-excavation, subgrade settlement, form deflection, spillage
+  during pumping, and any reinforcement displacing volume. For a critical pour or a commercial job, have the
+  quantity checked by your supplier or engineer.</p>
+</details>
+
+<footer>
+  Estimates only — verify quantities before ordering. Local codes, mix design and site conditions vary.
+</footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FT3_PER_YD3 = 27;
+  var YD3_PER_M3 = 1.30795;
+  var BAG80_FT3 = 0.60;
+  var BAG60_FT3 = 0.45;
+
+  var el = function(id){ return document.getElementById(id); };
+  var num = function(id){ var v = parseFloat(el(id).value); return isFinite(v) && v > 0 ? v : 0; };
+
+  var SHAPES = {
+    slab:    ["f-slab"],
+    footing: ["f-footing"],
+    column:  ["f-column"],
+    tube:    ["f-tube"],
+    steps:   ["f-steps"]
+  };
+
+  function showShape(){
+    var chosen = el("shape").value;
+    Object.keys(SHAPES).forEach(function(key){
+      SHAPES[key].forEach(function(id){ el(id).hidden = (key !== chosen); });
+    });
+  }
+
+  function exactFt3(){
+    var s = el("shape").value;
+    if (s === "slab"){
+      return num("slab-l") * num("slab-w") * (num("slab-t") / 12);
+    }
+    if (s === "footing"){
+      return num("foot-l") * (num("foot-w") / 12) * (num("foot-d") / 12);
+    }
+    if (s === "column"){
+      var r = (num("col-d") / 12) / 2;
+      return Math.PI * r * r * num("col-h");
+    }
+    if (s === "tube"){
+      var rt = (num("tube-d") / 12) / 2;
+      return Math.PI * rt * rt * num("tube-h") * num("tube-n");
+    }
+    if (s === "steps"){
+      var n = num("st-n");
+      var riseFt = num("st-rise") / 12;
+      var runFt  = num("st-run") / 12;
+      var total = 0;
+      // Each step is poured to its own full height (solid staircase).
+      for (var i = 1; i <= n; i++){ total += num("st-w") * runFt * (riseFt * i); }
+      return total;
+    }
+    return 0;
+  }
+
+  function fmt(n, d){
+    if (!isFinite(n) || n <= 0) return "—";
+    return n.toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
+  }
+
+  function calculate(){
+    var ft3 = exactFt3();
+    var wastePct = parseFloat(el("waste").value) || 0;
+    var wft3 = ft3 * (1 + wastePct / 100);
+
+    var yd3 = ft3 / FT3_PER_YD3;
+    var wyd3 = wft3 / FT3_PER_YD3;
+    var m3 = yd3 / YD3_PER_M3;
+    var wm3 = wyd3 / YD3_PER_M3;
+
+    el("out-yd").innerHTML = fmt(wyd3, 2) + "<span>cubic yards</span>";
+    el("out-waste-yd").textContent = wastePct > 0
+      ? fmt(wyd3, 3) + " yd³ with a " + wastePct + "% waste allowance (" + fmt(yd3, 3) + " yd³ exact)"
+      : "No waste allowance applied — exact measurement";
+
+    el("t-yd").textContent  = fmt(yd3, 3)  !== "—" ? fmt(yd3, 3)  : "0.000";
+    el("t-wyd").textContent = fmt(wyd3, 3) !== "—" ? fmt(wyd3, 3) : "0.000";
+    el("t-ft").textContent  = fmt(ft3, 2)  !== "—" ? fmt(ft3, 2)  : "0.00";
+    el("t-wft").textContent = fmt(wft3, 2) !== "—" ? fmt(wft3, 2) : "0.00";
+    el("t-m").textContent   = fmt(m3, 3)   !== "—" ? fmt(m3, 3)   : "0.000";
+    el("t-wm").textContent  = fmt(wm3, 3)  !== "—" ? fmt(wm3, 3)  : "0.000";
+
+    var b80 = wft3 > 0 ? Math.ceil(wft3 / BAG80_FT3) : 0;
+    var b60 = wft3 > 0 ? Math.ceil(wft3 / BAG60_FT3) : 0;
+    el("t-b80").textContent   = ft3 > 0 ? Math.ceil(ft3 / BAG80_FT3) : "—";
+    el("t-wb80").textContent  = b80 > 0 ? b80 : "—";
+    el("t-b60").textContent   = ft3 > 0 ? Math.ceil(ft3 / BAG60_FT3) : "—";
+    el("t-wb60").textContent  = b60 > 0 ? b60 : "—";
+
+    var price = parseFloat(el("price").value);
+    var rowCost = el("row-cost");
+    if (isFinite(price) && price > 0 && wyd3 > 0){
+      rowCost.hidden = false;
+      el("t-cost").textContent = "$" + (price * wyd3).toLocaleString(undefined,
+        {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    } else {
+      rowCost.hidden = true;
+    }
+
+    var flags = [];
+    if (wyd3 > 0 && wyd3 < 1){
+      flags.push("<b>Under one cubic yard.</b> Most ready-mix suppliers have a minimum load charge, so bagged " +
+                 "concrete (" + b80 + " × 80 lb bags) may be cheaper than a delivery.");
+    }
+    if (wyd3 >= 1 && wyd3 < 10){
+      flags.push("<b>Small load.</b> Short-load fees are common below 10 yd³ — ask your supplier before ordering.");
+    }
+    if (wyd3 > 0 && wastePct === 0){
+      flags.push("<b>No waste allowance.</b> Ordering the exact figure leaves nothing for spillage or an uneven " +
+                 "subgrade. 10% is the usual minimum, 15% on a pumped or hand-mixed pour.");
+    }
+    if (el("shape").value === "steps" && num("st-n") > 0){
+      flags.push("<b>Steps:</b> if each step is a thin tread over a separate base rather than a solid staircase, " +
+                 "this figure will overstate the volume.");
+    }
+    el("flags").innerHTML = flags.map(function(t){ return '<div class="flag">' + t + "</div>"; }).join("");
+  }
+
+  function summaryText(){
+    var s = el("shape").value;
+    var waste = el("waste").value;
+    return "Concrete: " + el("t-wyd").textContent + " yd3 with " + waste + "% waste " +
+           "( " + el("t-wft").textContent + " ft3 / " + el("t-wm").textContent + " m3 ). Shape: " + s +
+           ". Bags needed: " + el("t-wb80").textContent + " x 80lb or " + el("t-wb60").textContent + " x 60lb.";
+  }
+
+  el("shape").addEventListener("change", function(){ showShape(); calculate(); });
+  ["slab-l","slab-w","slab-t","foot-l","foot-w","foot-d","col-d","col-h",
+   "tube-d","tube-h","tube-n","st-w","st-n","st-rise","st-run","waste","price"]
+    .forEach(function(id){
+      el(id).addEventListener("input", calculate);
+      el(id).addEventListener("change", calculate);
+    });
+
+  el("copy").addEventListener("click", function(){
+    var text = summaryText();
+    var msg = el("copy-msg");
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ msg.textContent = "Copied."; })
+        .catch(function(){ msg.textContent = text; });
+    } else {
+      msg.textContent = text;
+    }
+    setTimeout(function(){ msg.textContent = ""; }, 4000);
+  });
+
+  el("reset").addEventListener("click", function(){
+    el("shape").value = "slab";
+    el("slab-l").value = 20; el("slab-w").value = 10; el("slab-t").value = 4;
+    el("waste").value = "10"; el("price").value = "";
+    showShape(); calculate();
+  });
+
+  showShape();
+  calculate();
+})();
+</script>
+</body>
+</html>

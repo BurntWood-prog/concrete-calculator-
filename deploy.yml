@@ -1,0 +1,48 @@
+name: Publish calculator to GitHub Pages
+
+# Optional. Gives you a live demo URL to link from your marketplace listing,
+# which reliably lifts conversion — buyers want to click it before paying.
+#
+# Setup: repo Settings -> Pages -> Source: "GitHub Actions". Then push to main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sanity-check the page
+        run: |
+          test -f index.html || { echo "index.html is missing"; exit 1; }
+          # The product must stay self-contained: no external requests.
+          if grep -nE 'src="https?://|href="https?://[^"]*\.(js|css)' index.html; then
+            echo "External script or stylesheet reference found — the product must be dependency-free."
+            exit 1
+          fi
+          echo "index.html present, no external dependencies."
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
